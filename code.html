@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ninja Odak" />
+  <title>Ninja Odak — Ekran Süresi & Zihin Egzersizi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; user-select: none; }
+    body { background: radial-gradient(circle at top, #1e1b4b, #020617 75%); font-family: system-ui, -apple-system, sans-serif; }
+    @keyframes foxFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes foxCelebrate {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      25% { transform: scale(1.12) rotate(-6deg); }
+      75% { transform: scale(1.12) rotate(6deg); }
+    }
+    @keyframes breatheBox {
+      0%, 100% { transform: scale(0.72); border-radius: 18px; }
+      50% { transform: scale(1.18); border-radius: 32px; }
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(420px) rotate(720deg); opacity: 0; }
+    }
+    .fox-idle { animation: foxFloat 3s ease-in-out infinite; }
+    .fox-happy { animation: foxCelebrate 0.6s ease-in-out 2; }
+    .breathe-anim { animation: breatheBox 8s ease-in-out infinite; }
+    .confetti-piece { position: absolute; width: 8px; height: 8px; top: 0; pointer-events: none; animation: confettiFall 1.6s ease-out forwards; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-4 text-slate-100">
+
+  <!-- Mobil Telefon Çerçevesi -->
+  <div id="phoneFrame" class="relative w-full max-w-[420px] h-[820px] max-h-[95vh] bg-slate-950 rounded-[42px] border-[5px] border-slate-800 shadow-[0_25px_70px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden">
+    
+    <!-- Konfeti Katmanı -->
+    <div id="confettiLayer" class="absolute inset-0 pointer-events-none z-50 overflow-hidden"></div>
+
+    <!-- Üst Durum & Mod Barı -->
+    <div class="bg-slate-900/95 px-5 pt-3 pb-2.5 flex items-center justify-between border-b border-slate-800/80 z-20">
+      <div class="flex items-center gap-2">
+        <span id="clockText" class="text-xs font-extrabold tracking-wider text-slate-400">21:30</span>
+        <button id="soundToggleBtn" onclick="toggleSound()" class="w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center text-xs hover:bg-slate-700" title="Ses">
+          🔊
+        </button>
+      </div>
+
+      <!-- Dynamic Island -->
+      <div class="w-20 h-4 bg-black rounded-full border border-slate-800/80"></div>
+
+      <!-- Mod Geçişi -->
+      <div class="flex items-center gap-1.5">
+        <button id="btnChildMode" onclick="switchMode('child')" class="px-2.5 py-1 rounded-full text-[11px] font-black bg-indigo-600 text-white shadow">
+          🦊 Çocuk
+        </button>
+        <button id="btnParentMode" onclick="openParentAccess()" class="relative px-2.5 py-1 rounded-full text-[11px] font-black bg-slate-800 text-slate-300 hover:bg-slate-700">
+          🛡️ Veli
+          <span id="pendingBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center animate-bounce">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Toast Bildirimi -->
+    <div id="toastBar" class="hidden bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-extrabold text-center py-2 px-4 z-30 shadow-lg"></div>
+
+    <!-- PIN Giriş Katmanı -->
+    <div id="pinOverlay" class="hidden absolute inset-0 bg-slate-950/95 backdrop-blur-md z-40 flex flex-col items-center justify-center p-6 text-center">
+      <div class="w-16 h-16 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-3xl mb-3">🛡️</div>
+      <h2 class="text-lg font-black text-white">Veli Kilidi</h2>
+      <p class="text-xs text-slate-400 mb-4">PIN: 1234</p>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="w-40 text-center tracking-[0.5em] text-xl font-black py-2.5 rounded-2xl bg-slate-900 border-2 border-slate-700 focus:border-indigo-500 outline-none text-white mb-3" />
+      <p id="pinErrorText" class="hidden text-xs font-bold text-rose-400 mb-3">Hatalı PIN</p>
+      <div class="flex gap-2 w-full max-w-[260px]">
+        <button onclick="verifyPin()" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">GİRİŞ</button>
+        <button onclick="quickParentBypass()" class="flex-1 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">HIZLI GEÇİŞ</button>
+      </div>
+      <button onclick="closePinOverlay()" class="mt-4 text-xs font-bold text-slate-400 hover:text-white">Vazgeç</button>
+    </div>
+
+    <!-- 3 Adımlı İlk Kurulum Sihirbazı (Onboarding) -->
+    <div id="onboardingOverlay" class="hidden absolute inset-0 bg-slate-950 z-50 flex flex-col justify-between p-6 text-center">
+      <div class="flex justify-between items-center">
+        <span id="onboardStepBadge" class="px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-black">1 / 3</span>
+        <button onclick="finishOnboarding()" class="text-xs font-bold text-slate-400 hover:text-white">Atla ✕</button>
+      </div>
+
+      <div id="onboardContent" class="my-auto space-y-4"></div>
+
+      <div class="flex gap-2">
+        <button id="onboardPrevBtn" onclick="prevOnboardStep()" class="hidden px-4 py-3 rounded-2xl bg-slate-800 text-slate-300 font-black text-xs">◀</button>
+        <button id="onboardNextBtn" onclick="nextOnboardStep()" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-black text-sm shadow-lg">DEVAM ▶</button>
+      </div>
+    </div>
+
+    <!-- ANA İÇERİK ALANI -->
+    <div class="flex-1 overflow-y-auto px-4 py-3 space-y-3.5">
+
+      <!-- ==================== ÇOCUK MODU ==================== -->
+      <div id="childModeView" class="space-y-3.5">
+
+        <!-- Ninja Tilki Kahraman & Durum Kartı -->
+        <div class="relative rounded-3xl bg-gradient-to-br from-indigo-900/90 via-slate-900 to-purple-950/90 border border-indigo-500/30 p-3.5 shadow-xl overflow-hidden">
+          <div class="flex items-center justify-between gap-3">
+            <!-- Ninja Tilki SVG Maskot -->
+            <div id="foxAvatarWrap" class="w-20 h-20 rounded-2xl bg-slate-950/60 border border-indigo-400/20 flex items-center justify-center shrink-0 fox-idle">
+              <svg viewBox="0 0 100 100" class="w-16 h-16">
+                <!-- Kulaklar -->
+                <polygon points="18,42 12,10 42,28" fill="#f97316"/>
+                <polygon points="82,42 88,10 58,28" fill="#f97316"/>
+                <polygon points="21,36 17,17 36,28" fill="#1e293b"/>
+                <polygon points="79,36 83,17 64,28" fill="#1e293b"/>
+                <!-- Kafa -->
+                <ellipse cx="50" cy="54" rx="34" ry="29" fill="#ea580c"/>
+                <!-- Yanaklar -->
+                <path d="M16,54 Q30,78 50,82 Q32,68 25,54 Z" fill="#fff7ed"/>
+                <path d="M84,54 Q70,78 50,82 Q68,68 75,54 Z" fill="#fff7ed"/>
+                <!-- Ninja Bandana -->
+                <rect x="16" y="37" width="68" height="14" rx="5" fill="#4f46e5"/>
+                <circle cx="50" cy="44" r="5" fill="#fbbf24"/>
+                <!-- Gözler -->
+                <ellipse id="foxEyeL" cx="36" cy="55" rx="5" ry="6" fill="#0f172a"/>
+                <ellipse id="foxEyeR" cx="64" cy="55" rx="5" ry="6" fill="#0f172a"/>
+                <circle cx="37.5" cy="53" r="1.8" fill="#38bdf8"/>
+                <circle cx="65.5" cy="53" r="1.8" fill="#38bdf8"/>
+                <!-- Burun -->
+                <polygon points="46,66 54,66 50,71" fill="#0f172a"/>
+              </svg>
+            </div>
+
+            <!-- İsim, Seviye, XP ve Yıldız Puan -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <div class="flex items-center gap-1.5 truncate">
+                  <h1 id="displayChildName" class="text-lg font-black text-white truncate">Ege</h1>
+                  <span id="examBadgeChild" class="hidden px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 text-[10px] font-black">SINAV</span>
+                </div>
+                <div class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shrink-0 shadow">
+                  ⭐ <span id="displayPoints">15</span>
+                </div>
+              </div>
+
+              <!-- Seviye & Seri Barı -->
+              <div class="flex items-center justify-between text-[11px] font-extrabold text-indigo-200 mt-1">
+                <span>🥷 Lv.<span id="displayLevel">1</span> <span id="displayRankTitle" class="text-indigo-400">Çırak</span></span>
+                <span class="text-amber-300">🔥 <span id="displayStreak">1</span> Gün</span>
+              </div>
+              <div class="w-full h-2 bg-slate-950/80 rounded-full overflow-hidden mt-1 border border-slate-800">
+                <div id="xpProgressBar" class="h-full bg-gradient-to-r from-cyan-400 to-indigo-500 transition-all duration-300" style="width: 30%"></div>
+              </div>
+
+              <!-- İzinli Ekran Süresi Sayaç Kutusu -->
+              <div class="mt-2.5 flex items-center justify-between bg-slate-950/75 rounded-2xl px-3 py-2 border border-slate-800">
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ekran Hakkı (<span id="displayUsedToday">0</span>/<span id="displayQuotaMax">45</span> dk)</div>
+                  <div id="displayScreenTimer" class="text-base font-black font-mono text-emerald-400">10:00</div>
+                </div>
+                <button id="toggleScreenBtn" onclick="toggleScreenSession()" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs shadow hover:brightness-110 active:scale-95 transition">
+                  ▶ AÇ
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEKME 1: ZİHİN ODAK ARENASI (5 Bilişsel Egzersiz) -->
+        <div id="tabFocusView" class="space-y-3">
+          <!-- Egzersiz Seçim Şeridi -->
+          <div class="grid grid-cols-5 gap-1.5" id="exerciseSelectorBar"></div>
+
+          <!-- Aktif Egzersiz Sahnesi -->
+          <div class="rounded-3xl bg-slate-900 border border-slate-800 p-4 space-y-3 shadow-lg">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span id="exIcon" class="text-2xl">🎨</span>
+                <div>
+                  <h2 id="exTitle" class="text-sm font-black text-white">Renk Avı</h2>
+                  <p id="exRuleShort" class="text-[11px] font-bold text-slate-400">Yazıya değil RENGİNE bas</p>
+                </div>
+              </div>
+              <div class="text-right">
+                <span id="exRewardBadge" class="px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-black">+15 ⭐</span>
+                <div id="exTimerText" class="text-xs font-mono font-black text-amber-300 mt-1">00:20</div>
+              </div>
+            </div>
+
+            <!-- İlerleme & Hata Göstergesi -->
+            <div class="flex items-center justify-between text-[11px] font-extrabold bg-slate-950/70 px-3 py-1.5 rounded-xl border border-slate-800/80">
+              <span id="exGoalStatus" class="text-cyan-300">Hedef: 0 / 6</span>
+              <span id="exStrikeStatus" class="text-rose-400">Hata: 0 / 3</span>
+            </div>
+
+            <!-- Dinamik Oyun Alanı -->
+            <div id="exerciseArena" class="min-h-[175px] rounded-2xl bg-slate-950 border border-slate-800/90 p-3 flex flex-col items-center justify-center relative">
+              <button onclick="startExercise()" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-black text-sm shadow-lg active:scale-95 transition">
+                ⚡ BAŞLA
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEKME 2: GÖREVLER -->
+        <div id="tabTasksView" class="hidden space-y-2.5">
+          <div id="childTasksList" class="space-y-2"></div>
+        </div>
+
+        <!-- SEKME 3: ÖDÜL MARKETİ -->
+        <div id="tabMarketView" class="hidden space-y-3">
+          <div>
+            <div class="text-[11px] font-black text-cyan-400 uppercase tracking-wider mb-1.5 px-1">⏱️ Ekran Süresi Paketleri</div>
+            <div id="childScreenRewardsList" class="space-y-2"></div>
+          </div>
+          <div>
+            <div class="text-[11px] font-black text-amber-400 uppercase tracking-wider mb-1.5 px-1">🎁 Gerçek Dünya Ödülleri</div>
+            <div id="childRealRewardsList" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- SEKME 4: AKTİVİTE GEÇMİŞİ -->
+        <div id="tabHistoryView" class="hidden space-y-2">
+          <div id="activityHistoryList" class="space-y-1.5"></div>
+        </div>
+
+      </div>
+
+      <!-- ==================== VELİ KOMUTA MERKEZİ ==================== -->
+      <div id="parentModeView" class="hidden space-y-3.5">
+
+        <!-- Üst Özet & Sınav Modu -->
+        <div class="rounded-3xl bg-slate-900 border border-slate-800 p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">🛡️</span>
+              <h2 class="text-sm font-black text-white">Veli Kontrolü</h2>
+            </div>
+            <button id="examModeToggleBtn" onclick="toggleExamMode()" class="px-3 py-1.5 rounded-xl text-xs font-black border transition">
+              📚 Sınav Modu: KAPALI
+            </button>
+          </div>
+
+          <!-- Günlük Kota Ayarı -->
+          <div class="flex items-center justify-between bg-slate-950 rounded-2xl px-3 py-2.5 border border-slate-800">
+            <span class="text-xs font-extrabold text-slate-300">⏱️ Günlük Kota</span>
+            <div class="flex items-center gap-2">
+              <button onclick="changeQuota(-5)" class="w-8 h-8 rounded-xl bg-slate-800 font-black text-sm">-5</button>
+              <span id="parentQuotaValue" class="w-14 text-center font-black text-sm text-cyan-400">45 dk</span>
+              <button onclick="changeQuota(5)" class="w-8 h-8 rounded-xl bg-slate-800 font-black text-sm">+5</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bekleyen Onaylar -->
+        <div class="rounded-3xl bg-slate-900 border border-slate-800 p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">🔔 Onay Bekleyenler</span>
+            <span id="parentPendingCount" class="text-xs font-black text-slate-400">0</span>
+          </div>
+          <div id="parentApprovalsList" class="space-y-2"></div>
+        </div>
+
+        <!-- Tek Tıkla Hazır Görev Şablonları -->
+        <div class="rounded-3xl bg-slate-900 border border-slate-800 p-3.5 space-y-2.5">
+          <span class="text-xs font-black text-emerald-400 uppercase tracking-wider">⚡ Hızlı Görev Ekle</span>
+          <div class="flex flex-wrap gap-1.5" id="taskTemplateChips"></div>
+          <div class="flex gap-1.5 pt-1">
+            <input id="customTaskIcon" type="text" value="📌" maxlength="2" class="w-10 text-center rounded-xl bg-slate-950 border border-slate-800 text-sm" />
+            <input id="customTaskTitle" type="text" placeholder="Özel görev..." class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white outline-none" />
+            <input id="customTaskPts" type="number" value="10" min="5" max="100" class="w-14 text-center rounded-xl bg-slate-950 border border-slate-800 text-xs font-black text-amber-300" />
+            <button onclick="addCustomTask()" class="px-3 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">+</button>
+          </div>
+        </div>
+
+        <!-- Tek Tıkla Hazır Gerçek Ödül Şablonları -->
+        <div class="rounded-3xl bg-slate-900 border border-slate-800 p-3.5 space-y-2.5">
+          <span class="text-xs font-black text-purple-400 uppercase tracking-wider">🎁 Hızlı Ödül Ekle</span>
+          <div class="flex flex-wrap gap-1.5" id="rewardTemplateChips"></div>
+          <div class="flex gap-1.5 pt-1">
+            <input id="customRewardIcon" type="text" value="🎁" maxlength="2" class="w-10 text-center rounded-xl bg-slate-950 border border-slate-800 text-sm" />
+            <input id="customRewardTitle" type="text" placeholder="Özel ödül..." class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white outline-none" />
+            <input id="customRewardCost" type="number" value="80" min="10" max="500" class="w-14 text-center rounded-xl bg-slate-950 border border-slate-800 text-xs font-black text-amber-300" />
+            <button onclick="addCustomReward()" class="px-3 rounded-xl bg-purple-500 text-white font-black text-xs">+</button>
+          </div>
+        </div>
+
+        <!-- Mevcut Görev & Ödül Puan Düzenleme -->
+        <div class="rounded-3xl bg-slate-900 border border-slate-800 p-3.5 space-y-2">
+          <span class="text-xs font-black text-slate-300 uppercase tracking-wider">🎛️ Puan Ayarları</span>
+          <div id="parentManageItemsList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- PWA Kurulum, Kurulum Sihirbazı & Sıfırlama -->
+        <div class="rounded-3xl bg-slate-900 border border-slate-800 p-3.5 space-y-2">
+          <span class="text-xs font-black text-cyan-400 uppercase tracking-wider">📲 Uygulama & Sistem</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="triggerPwaInstall()" class="py-2.5 px-3 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-black text-xs">
+              📲 Ana Ekrana Ekle
+            </button>
+            <button onclick="reopenOnboarding()" class="py-2.5 px-3 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-black text-xs">
+              🦊 Kurulum Ekranı
+            </button>
+          </div>
+          <button onclick="resetAllData()" class="w-full py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 font-black text-xs">
+            🗑️ Tüm Verileri Sıfırla
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Alt Oyun Navigasyon Barı (Çocuk Modu) -->
+    <div id="bottomNavBar" class="bg-slate-900/95 border-t border-slate-800 px-3 py-2 grid grid-cols-4 gap-1.5 z-20">
+      <button onclick="switchChildTab('focus')" id="navFocus" class="py-2 rounded-2xl bg-indigo-600 text-white flex flex-col items-center justify-center gap-0.5 transition">
+        <span class="text-base leading-none">⚡</span>
+        <span class="text-[10px] font-black">ODAK</span>
+      </button>
+      <button onclick="switchChildTab('tasks')" id="navTasks" class="py-2 rounded-2xl bg-slate-800/70 text-slate-400 flex flex-col items-center justify-center gap-0.5 transition">
+        <span class="text-base leading-none">🎯</span>
+        <span class="text-[10px] font-black">GÖREV</span>
+      </button>
+      <button onclick="switchChildTab('market')" id="navMarket" class="py-2 rounded-2xl bg-slate-800/70 text-slate-400 flex flex-col items-center justify-center gap-0.5 transition">
+        <span class="text-base leading-none">🏆</span>
+        <span class="text-[10px] font-black">MARKET</span>
+      </button>
+      <button onclick="switchChildTab('history')" id="navHistory" class="py-2 rounded-2xl bg-slate-800/70 text-slate-400 flex flex-col items-center justify-center gap-0.5 transition">
+        <span class="text-base leading-none">📜</span>
+        <span class="text-[10px] font-black">GEÇMİŞ</span>
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    // ==================== PWA MANIFEST & SERVICE WORKER ====================
+    (function setupPWA() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0f172a"/><polygon points="20,42 14,12 42,28" fill="#f97316"/><polygon points="80,42 86,12 58,28" fill="#f97316"/><ellipse cx="50" cy="55" rx="33" ry="28" fill="#ea580c"/><rect x="17" y="38" width="66" height="14" rx="5" fill="#4f46e5"/><circle cx="50" cy="45" r="5" fill="#fbbf24"/></svg>`;
+      const iconUrl = "data:image/svg+xml;base64," + btoa(svgIcon);
+      const manifest = {
+        name: "Ninja Odak — Ekran Süresi & Zihin Egzersizi",
+        short_name: "Ninja Odak",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#020617",
+        theme_color: "#0f172a",
+        icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml" }]
+      };
+      const link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/json" }));
+      document.head.appendChild(link);
+    })();
+
+    let deferredInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    function triggerPwaInstall() {
+      playSfx("click");
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt = null;
+      } else {
+        showToast("Tarayıcı menüsünden 'Ana Ekrana Ekle' seçerek kurabilirsin 📲");
+      }
+    }
+
+    // ==================== WEB AUDIO OYUN SES EFEKTLERİ ====================
+    let audioCtx = null;
+    function playSfx(type) {
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "click") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.06);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.start(now); osc.stop(now + 0.07);
+        } else if (type === "good") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(587, now);
+          osc.frequency.setValueAtTime(784, now + 0.07);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now); osc.stop(now + 0.18);
+        } else if (type === "bad") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.linearRampToValueAtTime(140, now + 0.18);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.start(now); osc.stop(now + 0.2);
+        } else if (type === "win") {
+          [523, 659, 784, 1046].forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = "triangle";
+            o.connect(g); g.connect(audioCtx.destination);
+            o.frequency.setValueAtTime(freq, now + idx * 0.08);
+            g.gain.setValueAtTime(0.12, now + idx * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.22);
+            o.start(now + idx * 0.08); o.stop(now + idx * 0.08 + 0.22);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function launchConfetti() {
+      const layer = document.getElementById("confettiLayer");
+      const colors = ["#fbbf24", "#38bdf8", "#a855f7", "#34d399", "#f43f5e"];
+      for (let i = 0; i < 28; i++) {
+        const el = document.createElement("div");
+        el.className = "confetti-piece rounded-sm";
+        el.style.left = Math.random() * 100 + "%";
+        el.style.backgroundColor = colors[i % colors.length];
+        el.style.animationDelay = (Math.random() * 0.35) + "s";
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 2000);
+      }
+      const fox = document.getElementById("foxAvatarWrap");
+      if (fox) {
+        fox.classList.remove("fox-happy");
+        void fox.offsetWidth;
+        fox.classList.add("fox-happy");
+      }
+    }
+
+    // ==================== VERİ MODELİ & LOCALSTORAGE ====================
+    const STORAGE_KEY = "ninja_odak_v3_state";
+
+    const EXERCISES = [
+      { id: "stroop", icon: "🎨", title: "Renk Avı", rule: "Kelimeye değil RENGİNE bas", seconds: 20, points: 15, target: 6 },
+      { id: "nback", icon: "🧠", title: "2-Adım Hafıza", rule: "2 adım öncekiyle AYNI ise bas", seconds: 24, points: 15, target: 3 },
+      { id: "math", icon: "🔢", title: "Hızlı İşlem", rule: "3 zincir işlemi doğru çöz", seconds: 25, points: 15, target: 3 },
+      { id: "schulte", icon: "👁️", title: "1-16 Tarama", rule: "1'den 16'ya sırayla dokun", seconds: 30, points: 15, target: 16 },
+      { id: "breath", icon: "🌬️", title: "4-4-4-4 Nefes", rule: "Tam 16 sn ritmi tamamla", seconds: 16, points: 10, target: 16 }
+    ];
+
+    const TASK_TEMPLATES = [
+      { icon: "📚", title: "30 Dk Ders / Test", points: 15 },
+      { icon: "📵", title: "1 Saat Ekransız", points: 15 },
+      { icon: "📖", title: "25 Sayfa Kitap", points: 12 },
+      { icon: "🧹", title: "Oda & Masa Düzeni", points: 10 },
+      { icon: "🍽️", title: "Sofra Yardımı", points: 10 }
+    ];
+
+    const REWARD_TEMPLATES = [
+      { icon: "🍦", title: "Dondurma / Tatlı", cost: 80 },
+      { icon: "🎬", title: "Hafta Sonu Sinema", cost: 150 },
+      { icon: "⚽", title: "Arkadaşlarla Dışarı", cost: 100 },
+      { icon: "🎲", title: "Aile Kutu Oyunu", cost: 70 }
+    ];
+
+    const DEFAULT_STATE = {
+      onboarded: false,
+      soundOn: true,
+      childName: "Ege",
+      gradeBand: "Ortaokul",
+      points: 15,
+      xp: 30,
+      level: 1,
+      streak: 1,
+      screenSecondsLeft: 600,
+      usedScreenMinutesToday: 0,
+      dailyQuotaMinutes: 45,
+      examMode: false,
+      tasks: [
+        { id: "t1", icon: "📚", title: "30 Dk Ders / Test", points: 15, status: "available" },
+        { id: "t2", icon: "📖", title: "20 Sayfa Kitap", points: 10, status: "available" },
+        { id: "t3", icon: "🧹", title: "Masanı Topla", points: 10, status: "available" }
+      ],
+      screenRewards: [
+        { id: "sr1", icon: "⏱️", title: "+10 Dk Ekran", minutes: 10, cost: 40 },
+        { id: "sr2", icon: "⏳", title: "+20 Dk Ekran", minutes: 20, cost: 75 }
+      ],
+      realRewards: [
+        { id: "rr1", icon: "🍦", title: "Dondurma / Tatlı", cost: 80 },
+        { id: "rr2", icon: "🎬", title: "Hafta Sonu Sinema", cost: 150 }
+      ],
+      pendingApprovals: [],
+      history: [
+        { time: "Başlangıç", icon: "🦊", text: "Ninja Tilki arenaya katıldı (+15 ⭐)" }
+      ]
+    };
+
+    let state = loadState();
+    let activeTab = "focus";
+    let selectedExerciseIdx = 0;
+    let screenTimerInterval = null;
+    let screenTimerRunning = false;
+    let onboardStep = 1;
+
+    // Egzersiz Çalışma Durumu
+    let exRuntime = {
+      running: false,
+      secondsLeft: 20,
+      progress: 0,
+      strikes: 0,
+      timerId: null,
+      subTimerId: null,
+      data: {}
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        return { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...JSON.parse(raw) };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function addHistory(icon, text) {
+      const now = new Date();
+      const time = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+      state.history.unshift({ time, icon, text });
+      if (state.history.length > 30) state.history.pop();
+    }
+
+    function gainXp(amount) {
+      state.xp += amount;
+      while (state.xp >= state.level * 100) {
+        state.xp -= state.level * 100;
+        state.level += 1;
+        playSfx("win");
+        launchConfetti();
+        addHistory("🎉", `Ninja Tilki Lv.${state.level} oldu!`);
+        showToast(`🎉 SEVİYE ATLADIN! Lv.${state.level}`);
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toastBar");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+
+    function formatClock(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+    }
+
+    function toggleSound() {
+      state.soundOn = !state.soundOn;
+      saveState();
+      if (state.soundOn) playSfx("click");
+      renderAll();
+    }
+
+    // ==================== ONBOARDING (3 ADIMLI KURULUM) ====================
+    function renderOnboarding() {
+      const overlay = document.getElementById("onboardingOverlay");
+      if (state.onboarded) {
+        overlay.classList.add("hidden");
+        return;
+      }
+      overlay.classList.remove("hidden");
+      document.getElementById("onboardStepBadge").textContent = `${onboardStep} / 3`;
+      document.getElementById("onboardPrevBtn").classList.toggle("hidden", onboardStep === 1);
+      document.getElementById("onboardNextBtn").textContent = onboardStep === 3 ? "🚀 ARENAYA GİR" : "DEVAM ▶";
+
+      const box = document.getElementById("onboardContent");
+      if (onboardStep === 1) {
+        box.innerHTML = `
+          <div class="text-6xl mb-2">🦊</div>
+          <h2 class="text-xl font-black text-white">Ninja Odak'a Hoş Geldin</h2>
+          <p class="text-xs text-slate-400">Odak egzersizi yap & görev tamamla, ekran hakkı ve ödül kazan.</p>
+          <div class="pt-3 text-left space-y-2">
+            <label class="text-[11px] font-black text-indigo-300 uppercase">Öğrenci Adı</label>
+            <input id="onboardNameInput" type="text" value="${state.childName}" class="w-full px-4 py-3 rounded-2xl bg-slate-900 border border-slate-700 text-white font-black text-sm outline-none focus:border-indigo-500" />
+          </div>
+        `;
+      } else if (onboardStep === 2) {
+        box.innerHTML = `
+          <div class="text-5xl mb-2">🎯</div>
+          <h2 class="text-xl font-black text-white">Seviye & Günlük Kota</h2>
+          <div class="grid grid-cols-2 gap-2 pt-2">
+            ${["Ortaokul", "Lise"].map(g => `
+              <button onclick="state.gradeBand='${g}'; playSfx('click'); renderOnboarding();" class="py-3 rounded-2xl font-black text-xs border ${state.gradeBand === g ? "bg-indigo-600 border-indigo-400 text-white" : "bg-slate-900 border-slate-800 text-slate-400"}">${g}</button>
+            `).join("")}
+          </div>
+          <div class="pt-2">
+            <div class="text-[11px] font-black text-cyan-300 uppercase mb-2">Günlük Maksimum Ekran</div>
+            <div class="grid grid-cols-3 gap-2">
+              ${[30, 45, 60].map(m => `
+                <button onclick="state.dailyQuotaMinutes=${m}; playSfx('click'); renderOnboarding();" class="py-3 rounded-2xl font-black text-xs border ${state.dailyQuotaMinutes === m ? "bg-emerald-500 border-emerald-300 text-slate-950" : "bg-slate-900 border-slate-800 text-slate-300"}">${m} dk</button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="text-5xl mb-2">🛡️</div>
+          <h2 class="text-xl font-black text-white">Veli Onayı Aktif</h2>
+          <div class="grid grid-cols-3 gap-2 pt-2 text-xs font-black">
+            <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800"><div class="text-2xl mb-1">⚡</div>Odaklan</div>
+            <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800"><div class="text-2xl mb-1">🔔</div>Onay Al</div>
+            <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800"><div class="text-2xl mb-1">🏆</div>Ödül Kap</div>
+          </div>
+          <p class="text-[11px] text-slate-400 pt-2">Varsayılan Veli PIN: <span class="text-amber-300 font-black">1234</span></p>
+        `;
+      }
+    }
+
+    function nextOnboardStep() {
+      playSfx("click");
+      if (onboardStep === 1) {
+        const inp = document.getElementById("onboardNameInput");
+        if (inp && inp.value.trim()) state.childName = inp.value.trim();
+      }
+      if (onboardStep < 3) {
+        onboardStep++;
+        renderOnboarding();
+      } else {
+        finishOnboarding();
+      }
+    }
+
+    function prevOnboardStep() {
+      playSfx("click");
+      if (onboardStep > 1) {
+        onboardStep--;
+        renderOnboarding();
+      }
+    }
+
+    function finishOnboarding() {
+      state.onboarded = true;
+      saveState();
+      playSfx("win");
+      renderAll();
+    }
+
+    function reopenOnboarding() {
+      onboardStep = 1;
+      state.onboarded = false;
+      renderOnboarding();
+    }
+
+    // ==================== MOD & SEKME GEÇİŞLERİ ====================
+    function switchMode(mode) {
+      playSfx("click");
+      const isChild = mode === "child";
+      document.getElementById("childModeView").classList.toggle("hidden", !isChild);
+      document.getElementById("bottomNavBar").classList.toggle("hidden", !isChild);
+      document.getElementById("parentModeView").classList.toggle("hidden", isChild);
+
+      document.getElementById("btnChildMode").className = isChild
+        ? "px-2.5 py-1 rounded-full text-[11px] font-black bg-indigo-600 text-white shadow"
+        : "px-2.5 py-1 rounded-full text-[11px] font-black bg-slate-800 text-slate-300";
+      document.getElementById("btnParentMode").className = !isChild
+        ? "relative px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-400 text-slate-950 shadow"
+        : "relative px-2.5 py-1 rounded-full text-[11px] font-black bg-slate-800 text-slate-300";
+      renderAll();
+    }
+
+    function openParentAccess() {
+      playSfx("click");
+      document.getElementById("pinInput").value = "";
+      document.getElementById("pinErrorText").classList.add("hidden");
+      document.getElementById("pinOverlay").classList.remove("hidden");
+    }
+
+    function closePinOverlay() {
+      document.getElementById("pinOverlay").classList.add("hidden");
+    }
+
+    function verifyPin() {
+      const val = document.getElementById("pinInput").value.trim();
+      if (val === "1234") {
+        closePinOverlay();
+        switchMode("parent");
+      } else {
+        playSfx("bad");
+        document.getElementById("pinErrorText").classList.remove("hidden");
+      }
+    }
+
+    function quickParentBypass() {
+      closePinOverlay();
+      switchMode("parent");
+    }
+
+    function switchChildTab(tab) {
+      playSfx("click");
+      activeTab = tab;
+      ["focus", "tasks", "market", "history"].forEach(t => {
+        document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1) + "View").classList.toggle("hidden", t !== tab);
+        const navBtn = document.getElementById("nav" + t.charAt(0).toUpperCase() + t.slice(1));
+        navBtn.className = t === tab
+          ? "py-2 rounded-2xl bg-indigo-600 text-white flex flex-col items-center justify-center gap-0.5 transition shadow"
+          : "py-2 rounded-2xl bg-slate-800/70 text-slate-400 flex flex-col items-center justify-center gap-0.5 transition";
+      });
+    }
+
+    // ==================== İZİNLİ EKRAN SÜRESİ OTURUMU ====================
+    function toggleScreenSession() {
+      if (!screenTimerRunning) {
+        if (state.screenSecondsLeft <= 0) {
+          playSfx("bad");
+          showToast("Ekran hakkın bitti! Odaklan veya görev yap ⭐");
+          return;
+        }
+        screenTimerRunning = true;
+        playSfx("good");
+        addHistory("▶️", "İzinli ekran süresi başlatıldı");
+        screenTimerInterval = setInterval(() => {
+          if (state.screenSecondsLeft > 0) {
+            state.screenSecondsLeft -= 1;
+            if (state.screenSecondsLeft % 60 === 0) {
+              state.usedScreenMinutesToday += 1;
+            }
+            saveState();
+            renderHeaderStats();
+          } else {
+            stopScreenSession("⏹️ İzinli ekran süresi doldu!");
+          }
+        }, 1000);
+      } else {
+        stopScreenSession("⏸️ Ekran süresi duraklatıldı");
+      }
+      saveState();
+      renderHeaderStats();
+    }
+
+    function stopScreenSession(logMsg) {
+      screenTimerRunning = false;
+      clearInterval(screenTimerInterval);
+      if (logMsg) {
+        addHistory("⏹️", logMsg);
+        showToast(logMsg);
+      }
+      saveState();
+      renderHeaderStats();
+    }
+
+    // ==================== 5 BİLİŞSEL ODAK EGZERSİZİ (ANTİ-HİLE) ====================
+    function selectExercise(idx) {
+      if (exRuntime.running) stopExercise(false);
+      playSfx("click");
+      selectedExerciseIdx = idx;
+      renderExerciseCard();
+    }
+
+    function stopExercise(completed) {
+      clearInterval(exRuntime.timerId);
+      clearInterval(exRuntime.subTimerId);
+      const ex = EXERCISES[selectedExerciseIdx];
+      exRuntime.running = false;
+
+      if (completed) {
+        state.points += ex.points;
+        gainXp(35);
+        addHistory(ex.icon, `${ex.title} tamamlandı (+${ex.points} ⭐)`);
+        saveState();
+        playSfx("win");
+        launchConfetti();
+        showToast(`🔥 ${ex.title} TAMAM! +${ex.points} ⭐`);
+      }
+      exRuntime.secondsLeft = ex.seconds;
+      exRuntime.progress = 0;
+      exRuntime.strikes = 0;
+      renderAll();
+    }
+
+    function failExercise(reason) {
+      clearInterval(exRuntime.timerId);
+      clearInterval(exRuntime.subTimerId);
+      exRuntime.running = false;
+      playSfx("bad");
+      showToast(`❌ ${reason}`);
+      const ex = EXERCISES[selectedExerciseIdx];
+      exRuntime.secondsLeft = ex.seconds;
+      exRuntime.progress = 0;
+      exRuntime.strikes = 0;
+      renderExerciseCard();
+    }
+
+    function startExercise() {
+      const ex = EXERCISES[selectedExerciseIdx];
+      clearInterval(exRuntime.timerId);
+      clearInterval(exRuntime.subTimerId);
+      playSfx("click");
+
+      exRuntime.running = true;
+      exRuntime.secondsLeft = ex.seconds;
+      exRuntime.progress = 0;
+      exRuntime.strikes = 0;
+      exRuntime.data = {};
+
+      if (ex.id === "stroop") {
+        nextStroopRound();
+      } else if (ex.id === "nback") {
+        initNBack();
+      } else if (ex.id === "math") {
+        nextMathRound();
+      } else if (ex.id === "schulte") {
+        initSchulte();
+      } else if (ex.id === "breath") {
+        exRuntime.data.phase = 0;
+      }
+
+      renderExerciseCard();
+
+      exRuntime.timerId = setInterval(() => {
+        if (!exRuntime.running) return;
+        exRuntime.secondsLeft -= 1;
+        if (ex.id === "breath") {
+          exRuntime.progress = ex.seconds - exRuntime.secondsLeft;
+          if (exRuntime.secondsLeft <= 0) {
+            stopExercise(true);
+            return;
+          }
+        } else if (exRuntime.secondsLeft <= 0) {
+          failExercise("Süre doldu!");
+          return;
+        }
+        renderExerciseCard();
+      }, 1000);
+    }
+
+    // 1. STROOP RENK AVI
+    const STROOP_COLORS = [
+      { name: "KIRMIZI", hex: "#f43f5e" },
+      { name: "MAVİ", hex: "#38bdf8" },
+      { name: "YEŞİL", hex: "#34d399" },
+      { name: "SARI", hex: "#fbbf24" }
+    ];
+    function nextStroopRound() {
+      const wordObj = STROOP_COLORS[Math.floor(Math.random() * STROOP_COLORS.length)];
+      let inkObj = STROOP_COLORS[Math.floor(Math.random() * STROOP_COLORS.length)];
+      while (inkObj.name === wordObj.name) {
+        inkObj = STROOP_COLORS[Math.floor(Math.random() * STROOP_COLORS.length)];
+      }
+      exRuntime.data = { word: wordObj.name, ink: inkObj };
+    }
+    function answerStroop(colorName) {
+      if (!exRuntime.running) return;
+      if (colorName === exRuntime.data.ink.name) {
+        playSfx("good");
+        exRuntime.progress += 1;
+        if (exRuntime.progress >= EXERCISES[0].target) {
+          stopExercise(true);
+          return;
+        }
+        nextStroopRound();
+      } else {
+        playSfx("bad");
+        exRuntime.strikes += 1;
+        exRuntime.progress = Math.max(0, exRuntime.progress - 1);
+        if (exRuntime.strikes >= 3) {
+          failExercise("3 hata! Odak bozuldu.");
+          return;
+        }
+        nextStroopRound();
+      }
+      renderExerciseCard();
+    }
+
+    // 2. 2-BACK İŞLEYEN HAFIZA
+    const NBACK_SYMBOLS = ["⚡", "🔥", "💎", "🎯"];
+    function initNBack() {
+      const seq = [];
+      for (let i = 0; i < 14; i++) {
+        if (i >= 2 && Math.random() < 0.42) {
+          seq.push(seq[i - 2]);
+        } else {
+          seq.push(NBACK_SYMBOLS[Math.floor(Math.random() * NBACK_SYMBOLS.length)]);
+        }
+      }
+      exRuntime.data = { seq, step: 0, answeredThisStep: false };
+      exRuntime.subTimerId = setInterval(() => {
+        if (!exRuntime.running) return;
+        exRuntime.data.step += 1;
+        exRuntime.data.answeredThisStep = false;
+        if (exRuntime.data.step >= exRuntime.data.seq.length) {
+          failExercise("Yeterli eşleşme yakalanamadı!");
+          return;
+        }
+        renderExerciseCard();
+      }, 1700);
+    }
+    function triggerNBackMatch() {
+      if (!exRuntime.running || exRuntime.data.answeredThisStep) return;
+      exRuntime.data.answeredThisStep = true;
+      const { seq, step } = exRuntime.data;
+      if (step >= 2 && seq[step] === seq[step - 2]) {
+        playSfx("good");
+        exRuntime.progress += 1;
+        if (exRuntime.progress >= EXERCISES[1].target) {
+          stopExercise(true);
+          return;
+        }
+      } else {
+        playSfx("bad");
+        exRuntime.strikes += 1;
+        if (exRuntime.strikes >= 3) {
+          failExercise("Yanlış eşleşme limiti!");
+          return;
+        }
+      }
+      renderExerciseCard();
+    }
+
+    // 3. HIZLI ZİNCİR İŞLEM
+    function nextMathRound() {
+      const a = Math.floor(Math.random() * 25) + 18;
+      const b = Math.floor(Math.random() * 19) + 9;
+      const c = Math.floor(Math.random() * 14) + 5;
+      const ans = a + b - c;
+      const opts = new Set([ans]);
+      while (opts.size < 4) {
+        opts.add(ans + (Math.floor(Math.random() * 9) - 4) || ans + 3);
+      }
+      exRuntime.data = {
+        expr: `${a} + ${b} - ${c}`,
+        ans,
+        options: Array.from(opts).sort(() => Math.random() - 0.5)
+      };
+    }
+    function answerMath(val) {
+      if (!exRuntime.running) return;
+      if (val === exRuntime.data.ans) {
+        playSfx("good");
+        exRuntime.progress += 1;
+        if (exRuntime.progress >= EXERCISES[2].target) {
+          stopExercise(true);
+          return;
+        }
+        nextMathRound();
+      } else {
+        playSfx("bad");
+        exRuntime.strikes += 1;
+        if (exRuntime.strikes >= 3) {
+          failExercise("3 yanlış cevap!");
+          return;
+        }
+        nextMathRound();
+      }
+      renderExerciseCard();
+    }
+
+    // 4. SCHULTE 1-16 TABLOSU
+    function initSchulte() {
+      const nums = Array.from({ length: 16 }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+      exRuntime.data = { nums, nextNum: 1 };
+    }
+    function tapSchulte(n) {
+      if (!exRuntime.running) return;
+      if (n === exRuntime.data.nextNum) {
+        playSfx("click");
+        exRuntime.progress = n;
+        exRuntime.data.nextNum += 1;
+        if (n === 16) {
+          stopExercise(true);
+          return;
+        }
+      } else {
+        playSfx("bad");
+        exRuntime.strikes += 1;
+        if (exRuntime.strikes >= 3) {
+          failExercise("Sırayı 3 kez şaşırdın!");
+          return;
+        }
+      }
+      renderExerciseCard();
+    }
+
+    // ==================== GÖREVLER & ÖDÜL MARKETİ ====================
+    function requestTaskApproval(taskId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task || task.status !== "available") return;
+      playSfx("good");
+      task.status = "pending";
+      state.pendingApprovals.push({
+        id: "ap_" + Date.now(),
+        kind: "task",
+        taskId: task.id,
+        icon: task.icon,
+        title: task.title,
+        points: task.points
+      });
+      addHistory("🔔", `Onaya gönderildi: ${task.title}`);
+      saveState();
+      showToast("🔔 Veli onayına gönderildi!");
+      renderAll();
+    }
+
+    function buyScreenReward(id) {
+      const item = state.screenRewards.find(r => r.id === id);
+      if (!item) return;
+      if (state.points < item.cost) {
+        playSfx("bad");
+        showToast("Yetersiz ⭐ puan!");
+        return;
+      }
+      if (state.usedScreenMinutesToday + Math.floor(state.screenSecondsLeft / 60) + item.minutes > state.dailyQuotaMinutes) {
+        playSfx("bad");
+        showToast("Günlük ekran kotasını aşıyor!");
+        return;
+      }
+      state.points -= item.cost;
+      state.screenSecondsLeft += item.minutes * 60;
+      addHistory("⏱️", `${item.title} alındı (-${item.cost} ⭐)`);
+      saveState();
+      playSfx("win");
+      showToast(`⏱️ +${item.minutes} dk eklendi!`);
+      renderAll();
+    }
+
+    function buyRealReward(id) {
+      const item = state.realRewards.find(r => r.id === id);
+      if (!item) return;
+      if (state.points < item.cost) {
+        playSfx("bad");
+        showToast("Yetersiz ⭐ puan!");
+        return;
+      }
+      state.points -= item.cost;
+      state.pendingApprovals.push({
+        id: "ap_" + Date.now(),
+        kind: "reward",
+        icon: item.icon,
+        title: item.title,
+        cost: item.cost
+      });
+      addHistory(item.icon, `Ödül istendi: ${item.title} (-${item.cost} ⭐)`);
+      saveState();
+      playSfx("good");
+      showToast("🎁 Ödül talebi veliye iletildi!");
+      renderAll();
+    }
+
+    // ==================== VELİ KOMUTA MERKEZİ İŞLEMLERİ ====================
+    function approveRequest(approvalId) {
+      const idx = state.pendingApprovals.findIndex(a => a.id === approvalId);
+      if (idx === -1) return;
+      const item = state.pendingApprovals[idx];
+      if (item.kind === "task") {
+        state.points += item.points;
+        gainXp(40);
+        const task = state.tasks.find(t => t.id === item.taskId);
+        if (task) task.status = "available";
+        addHistory("✅", `Onaylandı: ${item.title} (+${item.points} ⭐)`);
+        playSfx("win");
+        launchConfetti();
+      } else {
+        addHistory("🎁", `Ödül teslim onaylandı: ${item.title}`);
+        playSfx("good");
+      }
+      state.pendingApprovals.splice(idx, 1);
+      saveState();
+      renderAll();
+    }
+
+    function rejectRequest(approvalId) {
+      const idx = state.pendingApprovals.findIndex(a => a.id === approvalId);
+      if (idx === -1) return;
+      const item = state.pendingApprovals[idx];
+      if (item.kind === "task") {
+        const task = state.tasks.find(t => t.id === item.taskId);
+        if (task) task.status = "available";
+      } else if (item.kind === "reward") {
+        state.points += item.cost;
+      }
+      addHistory("❌", `Reddedildi: ${item.title}`);
+      state.pendingApprovals.splice(idx, 1);
+      playSfx("bad");
+      saveState();
+      renderAll();
+    }
+
+    function toggleExamMode() {
+      playSfx("click");
+      state.examMode = !state.examMode;
+      if (state.examMode) {
+        state.dailyQuotaMinutes = 20;
+        state.tasks.forEach(t => { if (t.title.includes("Ders") || t.title.includes("Kitap")) t.points += 5; });
+        addHistory("📚", "Sınav Modu açıldı (Kota: 20 dk)");
+        showToast("📚 Sınav Modu Aktif!");
+      } else {
+        state.dailyQuotaMinutes = 45;
+        addHistory("☀️", "Normal Moda dönüldü (Kota: 45 dk)");
+        showToast("Normal Moda dönüldü");
+      }
+      saveState();
+      renderAll();
+    }
+
+    function changeQuota(delta) {
+      playSfx("click");
+      state.dailyQuotaMinutes = Math.max(10, Math.min(180, state.dailyQuotaMinutes + delta));
+      saveState();
+      renderAll();
+    }
+
+    function addTemplateTask(idx) {
+      const tpl = TASK_TEMPLATES[idx];
+      playSfx("good");
+      state.tasks.push({ id: "t_" + Date.now(), icon: tpl.icon, title: tpl.title, points: tpl.points, status: "available" });
+      saveState();
+      showToast(`${tpl.icon} ${tpl.title} eklendi`);
+      renderAll();
+    }
+
+    function addCustomTask() {
+      const icon = document.getElementById("customTaskIcon").value.trim() || "📌";
+      const title = document.getElementById("customTaskTitle").value.trim();
+      const points = parseInt(document.getElementById("customTaskPts").value, 10) || 10;
+      if (!title) return;
+      playSfx("good");
+      state.tasks.push({ id: "t_" + Date.now(), icon, title, points, status: "available" });
+      document.getElementById("customTaskTitle").value = "";
+      saveState();
+      renderAll();
+    }
+
+    function addTemplateReward(idx) {
+      const tpl = REWARD_TEMPLATES[idx];
+      playSfx("good");
+      state.realRewards.push({ id: "rr_" + Date.now(), icon: tpl.icon, title: tpl.title, cost: tpl.cost });
+      saveState();
+      showToast(`${tpl.icon} ${tpl.title} eklendi`);
+      renderAll();
+    }
+
+    function addCustomReward() {
+      const icon = document.getElementById("customRewardIcon").value.trim() || "🎁";
+      const title = document.getElementById("customRewardTitle").value.trim();
+      const cost = parseInt(document.getElementById("customRewardCost").value, 10) || 80;
+      if (!title) return;
+      playSfx("good");
+      state.realRewards.push({ id: "rr_" + Date.now(), icon, title, cost });
+      document.getElementById("customRewardTitle").value = "";
+      saveState();
+      renderAll();
+    }
+
+    function adjustItemValue(kind, id, delta) {
+      playSfx("click");
+      if (kind === "task") {
+        const t = state.tasks.find(x => x.id === id);
+        if (t) t.points = Math.max(5, t.points + delta);
+      } else if (kind === "screen") {
+        const s = state.screenRewards.find(x => x.id === id);
+        if (s) s.cost = Math.max(10, s.cost + delta);
+      } else if (kind === "real") {
+        const r = state.realRewards.find(x => x.id === id);
+        if (r) r.cost = Math.max(15, r.cost + delta);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function deleteItem(kind, id) {
+      playSfx("bad");
+      if (kind === "task") state.tasks = state.tasks.filter(x => x.id !== id);
+      if (kind === "real") state.realRewards = state.realRewards.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function resetAllData() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      onboardStep = 1;
+      playSfx("bad");
+      renderAll();
+    }
+
+    // ==================== RENDER FONKSİYONLARI ====================
+    function renderHeaderStats() {
+      document.getElementById("soundToggleBtn").textContent = state.soundOn ? "🔊" : "🔇";
+      document.getElementById("displayChildName").textContent = state.childName;
+      document.getElementById("displayPoints").textContent = state.points;
+      document.getElementById("displayLevel").textContent = state.level;
+      const ranks = ["Çırak", "Gölge", "Usta", "Efsane"];
+      document.getElementById("displayRankTitle").textContent = ranks[Math.min(ranks.length - 1, state.level - 1)];
+      document.getElementById("displayStreak").textContent = state.streak;
+      const pct = Math.min(100, Math.round((state.xp / (state.level * 100)) * 100));
+      document.getElementById("xpProgressBar").style.width = pct + "%";
+
+      document.getElementById("displayUsedToday").textContent = state.usedScreenMinutesToday;
+      document.getElementById("displayQuotaMax").textContent = state.dailyQuotaMinutes;
+      document.getElementById("displayScreenTimer").textContent = formatClock(state.screenSecondsLeft);
+      document.getElementById("examBadgeChild").classList.toggle("hidden", !state.examMode);
+
+      const sBtn = document.getElementById("toggleScreenBtn");
+      sBtn.textContent = screenTimerRunning ? "⏸ DURDUR" : "▶ AÇ";
+      sBtn.className = screenTimerRunning
+        ? "px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shadow animate-pulse"
+        : "px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs shadow hover:brightness-110 active:scale-95 transition";
+
+      const badge = document.getElementById("pendingBadge");
+      badge.textContent = state.pendingApprovals.length;
+      badge.classList.toggle("hidden", state.pendingApprovals.length === 0);
+    }
+
+    function renderExerciseCard() {
+      const bar = document.getElementById("exerciseSelectorBar");
+      bar.innerHTML = EXERCISES.map((ex, i) => `
+        <button onclick="selectExercise(${i})" class="py-2 rounded-2xl flex flex-col items-center justify-center border transition ${
+          i === selectedExerciseIdx
+            ? "bg-indigo-600 border-indigo-400 text-white shadow-md scale-[1.03]"
+            : "bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800"
+        }">
+          <span class="text-base">${ex.icon}</span>
+          <span class="text-[9px] font-black mt-0.5">+${ex.points}⭐</span>
+        </button>
+      `).join("");
+
+      const ex = EXERCISES[selectedExerciseIdx];
+      document.getElementById("exIcon").textContent = ex.icon;
+      document.getElementById("exTitle").textContent = ex.title;
+      document.getElementById("exRuleShort").textContent = ex.rule;
+      document.getElementById("exRewardBadge").textContent = `+${ex.points} ⭐`;
+      document.getElementById("exTimerText").textContent = formatClock(exRuntime.running ? exRuntime.secondsLeft : ex.seconds);
+      document.getElementById("exGoalStatus").textContent = `Hedef: ${exRuntime.progress} / ${ex.target}`;
+      document.getElementById("exStrikeStatus").textContent = `Hata: ${exRuntime.strikes} / 3`;
+
+      const arena = document.getElementById("exerciseArena");
+      if (!exRuntime.running) {
+        arena.innerHTML = `
+          <div class="text-4xl mb-2">${ex.icon}</div>
+          <button onclick="startExercise()" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-black text-sm shadow-lg active:scale-95 transition">
+            ⚡ BAŞLA
+          </button>
+        `;
+        return;
+      }
+
+      if (ex.id === "stroop") {
+        arena.innerHTML = `
+          <div class="text-3xl font-black tracking-wider mb-4" style="color:${exRuntime.data.ink.hex}">${exRuntime.data.word}</div>
+          <div class="grid grid-cols-2 gap-2 w-full">
+            ${STROOP_COLORS.map(c => `
+              <button onclick="answerStroop('${c.name}')" class="py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white active:scale-95">${c.name}</button>
+            `).join("")}
+          </div>
+        `;
+      } else if (ex.id === "nback") {
+        const { seq, step } = exRuntime.data;
+        arena.innerHTML = `
+          <div class="text-[11px] font-bold text-slate-400 mb-1">Adım ${step + 1} / ${seq.length}</div>
+          <div class="w-20 h-20 rounded-3xl bg-slate-900 border-2 border-indigo-500/50 flex items-center justify-center text-4xl mb-3 shadow-inner">
+            ${seq[step]}
+          </div>
+          <button onclick="triggerNBackMatch()" class="w-full py-3 rounded-2xl bg-cyan-500 text-slate-950 font-black text-xs active:scale-95">
+            ⚡ 2 ADIM ÖNCEKİYLE AYNI!
+          </button>
+        `;
+      } else if (ex.id === "math") {
+        arena.innerHTML = `
+          <div class="text-2xl font-black text-amber-300 font-mono mb-4">${exRuntime.data.expr} = ?</div>
+          <div class="grid grid-cols-2 gap-2 w-full">
+            ${exRuntime.data.options.map(opt => `
+              <button onclick="answerMath(${opt})" class="py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm font-black text-white active:scale-95">${opt}</button>
+            `).join("")}
+          </div>
+        `;
+      } else if (ex.id === "schulte") {
+        arena.innerHTML = `
+          <div class="text-[11px] font-black text-cyan-300 mb-2">Sıradaki: <span class="text-base text-amber-300">${exRuntime.data.nextNum}</span></div>
+          <div class="grid grid-cols-4 gap-1.5 w-full">
+            ${exRuntime.data.nums.map(n => `
+              <button onclick="tapSchulte(${n})" class="py-2 rounded-xl font-black text-xs border ${
+                n < exRuntime.data.nextNum
+                  ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-400"
+                  : "bg-slate-900 border-slate-700 text-white active:scale-95"
+              }">${n}</button>
+            `).join("")}
+          </div>
+        `;
+      } else if (ex.id === "breath") {
+        const secPassed = ex.seconds - exRuntime.secondsLeft;
+        const phases = ["NEFES AL", "TUT", "NEFES VER", "BEKLE"];
+        const phaseLabel = phases[Math.floor(secPassed / 4) % 4];
+        arena.innerHTML = `
+          <div class="w-24 h-24 bg-gradient-to-tr from-cyan-500 to-indigo-500 breathe-anim flex items-center justify-center text-xs font-black text-slate-950 shadow-lg">
+            ${phaseLabel}
+          </div>
+        `;
+      }
+    }
+
+    function renderChildLists() {
+      document.getElementById("childTasksList").innerHTML = state.tasks.map(t => `
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-900 border border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">${t.icon}</span>
+            <div>
+              <div class="text-xs font-black text-white">${t.title}</div>
+              <div class="text-[11px] font-extrabold text-emerald-400">+${t.points} ⭐</div>
+            </div>
+          </div>
+          ${
+            t.status === "available"
+              ? `<button onclick="requestTaskApproval('${t.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs active:scale-95">YAPTIM ✓</button>`
+              : `<span class="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 font-black text-[11px]">🔔 ONAYDA</span>`
+          }
+        </div>
+      `).join("");
+
+      document.getElementById("childScreenRewardsList").innerHTML = state.screenRewards.map(r => `
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-900 border border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">${r.icon}</span>
+            <div>
+              <div class="text-xs font-black text-white">${r.title}</div>
+              <div class="text-[11px] font-extrabold text-cyan-400">${r.cost} ⭐</div>
+            </div>
+          </div>
+          <button onclick="buyScreenReward('${r.id}')" class="px-3.5 py-2 rounded-xl bg-cyan-500 text-slate-950 font-black text-xs active:scale-95">AL</button>
+        </div>
+      `).join("");
+
+      document.getElementById("childRealRewardsList").innerHTML = state.realRewards.map(r => `
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-900 border border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">${r.icon}</span>
+            <div>
+              <div class="text-xs font-black text-white">${r.title}</div>
+              <div class="text-[11px] font-extrabold text-amber-400">${r.cost} ⭐</div>
+            </div>
+          </div>
+          <button onclick="buyRealReward('${r.id}')" class="px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs active:scale-95">İSTE</button>
+        </div>
+      `).join("");
+
+      document.getElementById("activityHistoryList").innerHTML = state.history.map(h => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800/80 text-xs">
+          <div class="flex items-center gap-2 truncate">
+            <span>${h.icon}</span>
+            <span class="font-bold text-slate-200 truncate">${h.text}</span>
+          </div>
+          <span class="text-[10px] font-mono text-slate-500 shrink-0 ml-2">${h.time}</span>
+        </div>
+      `).join("");
+    }
+
+    function renderParentPanel() {
+      const examBtn = document.getElementById("examModeToggleBtn");
+      examBtn.textContent = state.examMode ? "📚 Sınav Modu: AÇIK" : "📚 Sınav Modu: KAPALI";
+      examBtn.className = state.examMode
+        ? "px-3 py-1.5 rounded-xl text-xs font-black bg-rose-500 text-white border border-rose-400"
+        : "px-3 py-1.5 rounded-xl text-xs font-black bg-slate-800 text-slate-300 border border-slate-700";
+
+      document.getElementById("parentQuotaValue").textContent = state.dailyQuotaMinutes + " dk";
+      document.getElementById("parentPendingCount").textContent = state.pendingApprovals.length;
+
+      const appList = document.getElementById("parentApprovalsList");
+      appList.innerHTML = state.pendingApprovals.length === 0
+        ? `<div class="text-xs text-slate-500 text-center py-2">Bekleyen istek yok</div>`
+        : state.pendingApprovals.map(a => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-950 border border-slate-800">
+            <div class="text-xs font-black text-white truncate">${a.icon} ${a.title}</div>
+            <div class="flex gap-1.5 shrink-0">
+              <button onclick="approveRequest('${a.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">✓</button>
+              <button onclick="rejectRequest('${a.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-500 text-white font-black text-xs">✕</button>
+            </div>
+          </div>
+        `).join("");
+
+      document.getElementById("taskTemplateChips").innerHTML = TASK_TEMPLATES.map((t, i) => `
+        <button onclick="addTemplateTask(${i})" class="px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[11px] font-extrabold text-slate-200">
+          ${t.icon} ${t.title} <span class="text-emerald-400">+${t.points}</span>
+        </button>
+      `).join("");
+
+      document.getElementById("rewardTemplateChips").innerHTML = REWARD_TEMPLATES.map((r, i) => `
+        <button onclick="addTemplateReward(${i})" class="px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[11px] font-extrabold text-slate-200">
+          ${r.icon} ${r.title} <span class="text-amber-400">${r.cost}⭐</span>
+        </button>
+      `).join("");
+
+      const manageRows = [
+        ...state.tasks.map(t => ({ kind: "task", id: t.id, icon: t.icon, title: t.title, val: t.points, deletable: true })),
+        ...state.screenRewards.map(s => ({ kind: "screen", id: s.id, icon: s.icon, title: s.title, val: s.cost, deletable: false })),
+        ...state.realRewards.map(r => ({ kind: "real", id: r.id, icon: r.icon, title: r.title, val: r.cost, deletable: true }))
+      ];
+
+      document.getElementById("parentManageItemsList").innerHTML = manageRows.map(m => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-800/80 text-xs">
+          <span class="font-bold text-slate-200 truncate">${m.icon} ${m.title}</span>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="adjustItemValue('${m.kind}','${m.id}',-5)" class="w-6 h-6 rounded-lg bg-slate-800 font-black">-5</button>
+            <span class="w-11 text-center font-black text-amber-300">${m.val}⭐</span>
+            <button onclick="adjustItemValue('${m.kind}','${m.id}',5)" class="w-6 h-6 rounded-lg bg-slate-800 font-black">+5</button>
+            ${m.deletable ? `<button onclick="deleteItem('${m.kind}','${m.id}')" class="w-6 h-6 rounded-lg bg-rose-500/20 text-rose-400 font-black ml-1">✕</button>` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderAll() {
+      renderOnboarding();
+      renderHeaderStats();
+      renderExerciseCard();
+      renderChildLists();
+      renderParentPanel();
+    }
+
+    window.onload = function () {
+      renderAll();
+    };
+  </script>
+</body>
+</html>
